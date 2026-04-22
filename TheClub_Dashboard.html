@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Club — Financial Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --teal: #4AAFA0;
+    --teal-light: #E8F5F3;
+    --teal-mid: #9DD4CB;
+    --teal-dark: #3D9088;
+    --gold: #B8892A;
+    --gold-light: #FDF3E0;
+    --cream: #F5F0E8;
+    --dark: #2C2C2A;
+    --mid: #5F5E5A;
+    --muted: #888780;
+    --border: #E0D8CC;
+    --light: #F1EFE8;
+    --white: #ffffff;
+    --green: #3B6D11;
+    --red: #A32D2D;
+  }
+  body { font-family: 'DM Sans', sans-serif; background: var(--cream); color: var(--dark); min-height: 100vh; }
+  
+  .header { background: var(--teal); padding: 24px 32px 20px; display: flex; justify-content: space-between; align-items: center; }
+  .header-left h1 { font-size: 22px; font-weight: 700; color: var(--white); letter-spacing: 0.02em; }
+  .header-left p { font-size: 12px; color: var(--teal-mid); margin-top: 3px; }
+  .header-right { text-align: right; }
+  .header-right .month-badge { background: rgba(255,255,255,0.15); color: var(--white); font-size: 13px; font-weight: 500; padding: 6px 14px; border-radius: 20px; display: inline-block; }
+  .header-right .plan-tag { font-size: 11px; color: var(--teal-mid); margin-top: 5px; }
+
+  .body { padding: 24px 32px; max-width: 1100px; margin: 0 auto; }
+
+  .section-label { font-size: 10px; font-weight: 700; color: var(--teal); letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 12px; }
+
+  .metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 24px; }
+  .metric-card { background: var(--white); border: 0.5px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+  .metric-card.primary { background: var(--teal); border-color: var(--teal-dark); }
+  .metric-label { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; }
+  .metric-card.primary .metric-label { color: var(--teal-mid); }
+  .metric-value { font-size: 26px; font-weight: 700; color: var(--dark); line-height: 1; }
+  .metric-card.primary .metric-value { color: var(--white); }
+  .metric-delta { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .metric-card.primary .metric-delta { color: var(--teal-mid); }
+  .up { color: var(--green); }
+  .down { color: var(--red); }
+
+  .card { background: var(--white); border: 0.5px solid var(--border); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+  .chart-wrap { position: relative; width: 100%; height: 220px; }
+  .chart-wrap.sm { height: 190px; }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+
+  .legend { display: flex; gap: 18px; margin-bottom: 12px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mid); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+  .kpi-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 0.5px solid var(--light); }
+  .kpi-row:last-child { border-bottom: none; }
+  .kpi-name { font-size: 13px; color: var(--mid); }
+  .kpi-right { display: flex; align-items: center; gap: 10px; }
+  .kpi-val { font-size: 14px; font-weight: 700; color: var(--dark); }
+  .kpi-bench { font-size: 11px; color: var(--muted); }
+  .good { color: var(--green); }
+  .warn { color: var(--red); }
+
+  .trend-table { width: 100%; font-size: 12px; border-collapse: collapse; }
+  .trend-table th { font-weight: 700; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  .trend-table th:first-child { text-align: left; }
+  .trend-table td { padding: 8px 8px; text-align: right; color: var(--dark); border-bottom: 0.5px solid var(--light); font-variant-numeric: tabular-nums; }
+  .trend-table td:first-child { text-align: left; color: var(--mid); font-weight: 500; }
+  .trend-table tr.ytd td { font-weight: 700; background: var(--cream); border-bottom: none; color: var(--dark); }
+  .trend-table tr:hover td { background: var(--cream); }
+
+  .footer { background: var(--teal); padding: 14px 32px; margin-top: 8px; }
+  .footer p { font-size: 11px; color: var(--teal-mid); text-align: center; }
+
+  @media (max-width: 700px) {
+    .metric-grid { grid-template-columns: 1fr 1fr; }
+    .two-col { grid-template-columns: 1fr; }
+    .body { padding: 16px; }
+    .header { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>The Club</h1>
+    <p>Financial Dashboard &nbsp;·&nbsp; Managed by SandBar Financial Co.</p>
+  </div>
+  <div class="header-right">
+    <div class="month-badge" id="current-month-label">Loading...</div>
+    <div class="plan-tag">Foundation Plan</div>
+  </div>
+</div>
+
+<div class="body">
+
+  <p class="section-label">Current month snapshot</p>
+  <div class="metric-grid">
+    <div class="metric-card primary">
+      <div class="metric-label">Total Revenue</div>
+      <div class="metric-value" id="m-rev">—</div>
+      <div class="metric-delta" id="m-rev-d">vs prior month</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Net Profit</div>
+      <div class="metric-value" id="m-profit">—</div>
+      <div class="metric-delta" id="m-margin">margin</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Cash Balance</div>
+      <div class="metric-value" id="m-cash">—</div>
+      <div class="metric-delta">end of month</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Memberships</div>
+      <div class="metric-value" id="m-mem">—</div>
+      <div class="metric-delta" id="m-mem-d">vs prior month</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Revenue / Member</div>
+      <div class="metric-value" id="m-rpm">—</div>
+      <div class="metric-delta">per member</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Payroll % Rev</div>
+      <div class="metric-value" id="m-pay">—</div>
+      <div class="metric-delta">target: &lt;35%</div>
+    </div>
+  </div>
+
+  <p class="section-label">Revenue & profit trend</p>
+  <div class="card">
+    <div class="legend">
+      <span class="legend-item"><span class="legend-dot" style="background:#4AAFA0;"></span>Revenue</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#B8892A;"></span>Net Profit</span>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="trendChart" role="img" aria-label="Monthly revenue and net profit bar chart for The Club">Monthly revenue and net profit data.</canvas>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div>
+      <p class="section-label">Membership growth</p>
+      <div class="card">
+        <div class="chart-wrap sm">
+          <canvas id="memChart" role="img" aria-label="Monthly membership count line chart for The Club">Monthly membership count data.</canvas>
+        </div>
+      </div>
+    </div>
+    <div>
+      <p class="section-label">Expense breakdown</p>
+      <div class="card">
+        <div class="chart-wrap sm">
+          <canvas id="expChart" role="img" aria-label="Expense breakdown donut chart for The Club">Expense breakdown by category.</canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="section-label">KPI benchmarks</p>
+  <div class="card">
+    <div class="kpi-row">
+      <span class="kpi-name">Net profit margin</span>
+      <div class="kpi-right">
+        <span class="kpi-val" id="kpi-margin">—</span>
+        <span class="kpi-bench">target &gt;20%</span>
+      </div>
+    </div>
+    <div class="kpi-row">
+      <span class="kpi-name">Payroll % of revenue</span>
+      <div class="kpi-right">
+        <span class="kpi-val" id="kpi-payroll">—</span>
+        <span class="kpi-bench">target &lt;35%</span>
+      </div>
+    </div>
+    <div class="kpi-row">
+      <span class="kpi-name">Revenue per member</span>
+      <div class="kpi-right">
+        <span class="kpi-val" id="kpi-rpm">—</span>
+      </div>
+    </div>
+    <div class="kpi-row">
+      <span class="kpi-name">MoM membership growth</span>
+      <div class="kpi-right">
+        <span class="kpi-val" id="kpi-memgrowth">—</span>
+      </div>
+    </div>
+    <div class="kpi-row">
+      <span class="kpi-name">MoM revenue growth</span>
+      <div class="kpi-right">
+        <span class="kpi-val" id="kpi-revgrowth">—</span>
+      </div>
+    </div>
+  </div>
+
+  <p class="section-label">Monthly performance</p>
+  <div class="card" style="overflow-x:auto;">
+    <table class="trend-table">
+      <thead>
+        <tr>
+          <th>Month</th>
+          <th>Revenue</th>
+          <th>Expenses</th>
+          <th>Net Profit</th>
+          <th>Margin</th>
+          <th>Members</th>
+        </tr>
+      </thead>
+      <tbody id="trend-tbody"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<div class="footer">
+  <p>SandBar Financial Co. &nbsp;·&nbsp; Confidential — Prepared for The Club &nbsp;·&nbsp; sandbarfinancialco.com</p>
+</div>
+
+<script>
+const fmt = v => '$' + Math.round(v).toLocaleString();
+const fmtPct = v => (v * 100).toFixed(1) + '%';
+const el = id => document.getElementById(id);
+
+const monthLabels = ['Jan 2025','Feb 2025','Mar 2025','Apr 2025','May 2025','Jun 2025','Jul 2025','Aug 2025','Sep 2025','Oct 2025','Nov 2025','Dec 2025'];
+const shortLabels = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+// ── DATA ─────────────────────────────────────────────────────────
+// UPDATE THESE NUMBERS EACH MONTH
+const data = {
+  revenue:  [98000, 101000, 97000, 103000, 100000, 0, 0, 0, 0, 0, 0, 0],
+  expenses: [72000,  74000, 71000,  75000,  73000, 0, 0, 0, 0, 0, 0, 0],
+  cash:     [45000,  48000, 44000,  50000,  52000, 0, 0, 0, 0, 0, 0, 0],
+  members:  [  310,    318,   315,    322,    328, 0, 0, 0, 0, 0, 0, 0],
+  payroll:  [32000,  33000, 31000,  34000,  32500, 0, 0, 0, 0, 0, 0, 0],
+  expCats:  ['Payroll','Rent & Utilities','Merch & Coffee','Software','Marketing','Insurance','Equipment','Other'],
+  expVals:  [32500, 12000, 8000, 2500, 4000, 1500, 1000, 11500],
+};
+
+const activeIdx = data.revenue.map((v,i) => v > 0 ? i : -1).filter(i => i >= 0);
+const last = activeIdx[activeIdx.length - 1];
+const prev = activeIdx.length > 1 ? activeIdx[activeIdx.length - 2] : null;
+
+el('current-month-label').textContent = monthLabels[last];
+
+const rev = data.revenue[last];
+const exp = data.expenses[last];
+const profit = rev - exp;
+const margin = rev > 0 ? profit / rev : 0;
+const cash = data.cash[last];
+const mem = data.members[last];
+const payroll = data.payroll[last];
+const payPct = rev > 0 ? payroll / rev : 0;
+const rpm = mem > 0 ? rev / mem : 0;
+
+const revPrior = prev !== null ? data.revenue[prev] : null;
+const memPrior = prev !== null ? data.members[prev] : null;
+
+el('m-rev').textContent = fmt(rev);
+if (revPrior) {
+  const d = rev - revPrior;
+  el('m-rev-d').innerHTML = `<span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${fmt(d)} vs prior</span>`;
+}
+el('m-profit').textContent = fmt(profit);
+el('m-margin').textContent = fmtPct(margin) + ' margin';
+el('m-cash').textContent = fmt(cash);
+el('m-mem').textContent = mem.toLocaleString();
+if (memPrior) {
+  const d = mem - memPrior;
+  el('m-mem-d').innerHTML = `<span class="${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : ''}${d} vs prior</span>`;
+}
+el('m-rpm').textContent = fmt(rpm);
+el('m-pay').textContent = fmtPct(payPct);
+
+el('kpi-margin').textContent = fmtPct(margin);
+el('kpi-margin').className = 'kpi-val ' + (margin >= 0.20 ? 'good' : 'warn');
+el('kpi-payroll').textContent = fmtPct(payPct);
+el('kpi-payroll').className = 'kpi-val ' + (payPct <= 0.35 ? 'good' : 'warn');
+el('kpi-rpm').textContent = fmt(rpm);
+if (memPrior && mem > 0) {
+  const mg = (mem - memPrior) / memPrior;
+  el('kpi-memgrowth').textContent = (mg >= 0 ? '+' : '') + fmtPct(mg);
+  el('kpi-memgrowth').className = 'kpi-val ' + (mg >= 0 ? 'good' : 'warn');
+}
+if (revPrior && rev > 0) {
+  const rg = (rev - revPrior) / revPrior;
+  el('kpi-revgrowth').textContent = (rg >= 0 ? '+' : '') + fmtPct(rg);
+  el('kpi-revgrowth').className = 'kpi-val ' + (rg >= 0 ? 'good' : 'warn');
+}
+
+const tbody = el('trend-tbody');
+let totRev = 0, totExp = 0;
+activeIdx.forEach(i => {
+  const r = data.revenue[i], e = data.expenses[i], p = r - e;
+  const mg = r > 0 ? p / r : 0;
+  totRev += r; totExp += e;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${monthLabels[i]}</td><td>${fmt(r)}</td><td>${fmt(e)}</td><td>${fmt(p)}</td><td>${fmtPct(mg)}</td><td>${data.members[i].toLocaleString()}</td>`;
+  tbody.appendChild(tr);
+});
+const ytd = document.createElement('tr');
+ytd.className = 'ytd';
+const totP = totRev - totExp;
+ytd.innerHTML = `<td>YTD Total</td><td>${fmt(totRev)}</td><td>${fmt(totExp)}</td><td>${fmt(totP)}</td><td>${fmtPct(totRev > 0 ? totP / totRev : 0)}</td><td>—</td>`;
+tbody.appendChild(ytd);
+
+new Chart(el('trendChart'), {
+  type: 'bar',
+  data: {
+    labels: activeIdx.map(i => shortLabels[i]),
+    datasets: [
+      { label: 'Revenue', data: activeIdx.map(i => data.revenue[i]), backgroundColor: '#4AAFA0', borderRadius: 5, borderSkipped: false },
+      { label: 'Net Profit', data: activeIdx.map(i => data.revenue[i] - data.expenses[i]), backgroundColor: '#B8892A', borderRadius: 5, borderSkipped: false }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ' ' + ctx.dataset.label + ': ' + fmt(ctx.raw) } } },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { family: 'DM Sans', size: 11 }, autoSkip: false } },
+      y: { grid: { color: '#F1EFE8' }, border: { dash: [3,3] }, ticks: { font: { family: 'DM Sans', size: 11 }, callback: v => '$' + Math.round(v / 1000) + 'k' } }
+    }
+  }
+});
+
+new Chart(el('memChart'), {
+  type: 'line',
+  data: {
+    labels: activeIdx.map(i => shortLabels[i]),
+    datasets: [{
+      label: 'Members',
+      data: activeIdx.map(i => data.members[i]),
+      borderColor: '#4AAFA0', backgroundColor: '#E8F5F3',
+      fill: true, tension: 0.4, pointRadius: 4,
+      pointBackgroundColor: '#4AAFA0', pointBorderColor: '#fff', pointBorderWidth: 2
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { display: false }, ticks: { font: { family: 'DM Sans', size: 10 } } },
+      y: { grid: { color: '#F1EFE8' }, border: { dash: [3,3] }, ticks: { font: { family: 'DM Sans', size: 10 } }, suggestedMin: 290 }
+    }
+  }
+});
+
+new Chart(el('expChart'), {
+  type: 'doughnut',
+  data: {
+    labels: data.expCats,
+    datasets: [{
+      data: data.expVals,
+      backgroundColor: ['#4AAFA0','#B8892A','#9DD4CB','#E8D5A8','#5F5E5A','#D3D1C7','#3D9088','#F5C47B'],
+      borderWidth: 2, borderColor: '#fff'
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ' ' + ctx.label + ': ' + fmt(ctx.raw) } }
+    },
+    cutout: '62%'
+  }
+});
+</script>
+</body>
+</html>
